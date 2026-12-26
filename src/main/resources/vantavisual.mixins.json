@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "org.vanta.visual.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "AspectRatioMixin",
+    "InGameHudMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
