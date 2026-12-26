@@ -117,7 +117,8 @@ public final class VantaHud {
 
     public static void spawnHitBurst(double x, double y, double z, int count, int customColor) {
         long now = System.currentTimeMillis();
-        String style = VantaClickGuiScreen.getMode("Hit Particles", "Style", "Mixed");
+        String style = VantaClickGuiScreen.getMode("Hit Particles", "Style", VantaClickGuiScreen.getMode("Particles", "Style", "Mixed"));
+        float hitSize = (float) Math.max(0.5, Math.min(2.0, VantaClickGuiScreen.getSlider("Hit Particles", "Size", VantaClickGuiScreen.getSlider("Particles", "Size", 1.0))));
         for (int i = 0; i < count; i++) {
             double theta = RNG.nextDouble() * Math.PI * 2.0;
             double phi = (RNG.nextDouble() - 0.30) * Math.PI;
@@ -125,7 +126,7 @@ public final class VantaHud {
             double vx = Math.cos(theta) * Math.cos(phi) * speed;
             double vy = 0.65 + Math.abs(Math.sin(phi)) * speed * 0.95;
             double vz = Math.sin(theta) * Math.cos(phi) * speed;
-            float size = 0.14f + RNG.nextFloat() * 0.18f;
+            float size = (0.14f + RNG.nextFloat() * 0.18f) * hitSize;
             String shape = "Mixed".equals(style) ? MIXED_SHAPES[RNG.nextInt(MIXED_SHAPES.length)] : style.toLowerCase(Locale.ROOT);
             HIT_SPARKS.add(new HitSpark(x, y, z, vx, vy, vz, size, shape, customColor, now, 700 + RNG.nextInt(480)));
         }
@@ -184,7 +185,7 @@ public final class VantaHud {
 
     public static void spawnKillEffect(double x, double y, double z, double w, double h) {
         KILL_FX.add(new KillFx(x, y, z, Math.max(0.4, w), Math.max(0.6, h),
-                VantaClickGuiScreen.getMode("Kill Effect", "Style", "Lightning"), System.currentTimeMillis()));
+                VantaClickGuiScreen.getMode("Kill Effect", "Style", "Firework"), System.currentTimeMillis()));
         spawnHitBurst(x, y + h * 0.5, z, 32, VantaClickGuiScreen.getAccentColor());
     }
 
@@ -196,7 +197,7 @@ public final class VantaHud {
     }
 
     public static void clearEffects() {
-        TRAIL_NODES.clear(); WORLD_ORBS.clear(); HIT_SPARKS.clear();
+        TRAIL_NODES.clear(); WORLD_ORBS.clear(); FIREFLIES.clear(); HIT_SPARKS.clear();
         JUMP_CIRCLES.clear(); HIT_BUBBLES.clear(); TARGET_HUD_SPARKS.clear();
         DAMAGE_TEXTS.clear(); FIREFLIES.clear(); KILL_FX.clear(); TARGET_TRAIL.clear();
         smoothTargetId = -1;
@@ -559,6 +560,8 @@ public final class VantaHud {
                 float ease;
                 if ("InOut".equals(jcAnim)) {
                     ease = t < 0.55f ? (1f - (float) Math.pow(1f - t / 0.55f, 3)) : (1f - (float) Math.pow((t - 0.55f) / 0.45f, 2) * 0.65f);
+                } else if ("In".equals(jcAnim)) {
+                    ease = (float) Math.pow(1f - t, 3);
                 } else {
                     ease = 1f - (float) Math.pow(1f - t, 3);
                 }
@@ -566,7 +569,7 @@ public final class VantaHud {
                 float alpha = (1f - t) * (t < 0.12f ? t / 0.12f : 1f);
                 Vec3d origin = new Vec3d(jc.x, jc.y + 0.08, jc.z);
 
-                int rings = "Wave".equals(style) ? 2 : 1;
+                int rings = ("Wave".equals(style) || "Double Ring".equals(style)) ? 2 : 1;
                 boolean shock = "Shockwave".equals(style);
                 int coreCol = particleCore();
                 for (int rg = 0; rg < rings; rg++) {
@@ -585,9 +588,18 @@ public final class VantaHud {
                         double[] curP = (i == segs) ? firstP : p;
                         if (prevP != null && curP != null) {
                             int col = lerpColor(accent, accent2, 0.5f + 0.5f * (float) Math.sin(a * 2.0));
-                            float cw = shock ? 3.2f : 2.1f;
-                            VantaRender.drawGlowLine(ctx, (float) prevP[0], (float) prevP[1], (float) curP[0], (float) curP[1],
-                                    cw, withAlpha(col, Math.round(alpha * 135f)), withAlpha(coreCol, Math.round(alpha * 235f)));
+                            if ("Dots".equals(style)) {
+                                if (i % 3 == 0) {
+                                    float dx = (float) ((prevP[0] + curP[0]) * 0.5);
+                                    float dy = (float) ((prevP[1] + curP[1]) * 0.5);
+                                    VantaRender.drawGlow(ctx, dx, dy, 4.0f, withAlpha(col, Math.round(alpha * 135f)));
+                                    VantaRender.drawCircle(ctx, dx, dy, 1.8f, withAlpha(coreCol, Math.round(alpha * 235f)));
+                                }
+                            } else {
+                                float cw = shock ? 3.2f : 2.1f;
+                                VantaRender.drawGlowLine(ctx, (float) prevP[0], (float) prevP[1], (float) curP[0], (float) curP[1],
+                                        cw, withAlpha(col, Math.round(alpha * 135f)), withAlpha(coreCol, Math.round(alpha * 235f)));
+                            }
                         }
                         prevP = curP;
                     }
@@ -701,6 +713,45 @@ public final class VantaHud {
                         VantaRender.drawShape(ctx, "sparkle", (float) p[0], (float) p[1], r * 1.05f, withAlpha(secCol, 220));
                         VantaRender.drawShape(ctx, "star", (float) p[0], (float) p[1], r * 0.62f, withAlpha(particleCore(), 245));
                     }
+                } else if ("Garlands".equals(mode)) {
+                    int count = 20;
+                    double radius = 0.78 * tSize;
+                    double[] prev = null, first = null;
+                    for (int n = 0; n <= count; n++) {
+                        double angle = tNow * 1.45 + n * Math.PI * 2.0 / count;
+                        double y = ty + th * 0.58 + Math.sin(angle * 2.0) * th * 0.16;
+                        double x = tx + Math.cos(angle) * radius;
+                        double z = tz + Math.sin(angle) * radius;
+                        double[] point = project(x, y, z, camPos, fwdX, fwdY, fwdZ, rightX, rightY, rightZ, upX, upY, upZ, sw, sh, fovScale);
+                        if (n == 0) first = point;
+                        double[] current = n == count ? first : point;
+                        if (prev != null && current != null) {
+                            VantaRender.drawGlowLine(ctx, (float) prev[0], (float) prev[1], (float) current[0], (float) current[1],
+                                    1.35f, withAlpha(baseCol, 120), withAlpha(particleCore(), 165));
+                        }
+                        if (point != null && n < count) {
+                            float r = (float) Math.max(2.3, Math.min(13.0, (0.15 * tSize * fovScale) / point[2]));
+                            int c = lerpColor(baseCol, secCol, n / (float) count);
+                            VantaRender.drawGlow(ctx, (float) point[0], (float) point[1], r * 1.5f, withAlpha(c, 145));
+                            VantaRender.drawShape(ctx, n % 2 == 0 ? "sparkle" : "star", (float) point[0], (float) point[1], r, withAlpha(particleCore(), 235));
+                        }
+                        prev = current;
+                    }
+                } else if ("Skull".equals(mode)) {
+                    double skullY = ty + th + 0.48 + Math.sin(tNow * 2.4) * 0.10;
+                    double[] point = project(tx, skullY, tz, camPos, fwdX, fwdY, fwdZ, rightX, rightY, rightZ, upX, upY, upZ, sw, sh, fovScale);
+                    if (point != null) {
+                        float r = (float) Math.max(9.0, Math.min(32.0, (0.34 * tSize * fovScale) / point[2]));
+                        int hpCol = lerpColor(0xFFFF5C7C, 0xFFFFFFFF,
+                                Math.max(0f, Math.min(1f, lastTarget.getHealth() / Math.max(1f, lastTarget.getMaxHealth()))));
+                        VantaRender.drawGlow(ctx, (float) point[0], (float) point[1], r * 1.5f, withAlpha(baseCol, 135));
+                        VantaRender.drawRing(ctx, (float) point[0], (float) point[1], r * 0.78f, withAlpha(hpCol, 220));
+                        VantaRender.drawCircle(ctx, (float) point[0] - r * 0.24f, (float) point[1] - r * 0.06f, r * 0.11f, withAlpha(0xFF11111A, 245));
+                        VantaRender.drawCircle(ctx, (float) point[0] + r * 0.24f, (float) point[1] - r * 0.06f, r * 0.11f, withAlpha(0xFF11111A, 245));
+                        VantaRender.drawRoundedRect(ctx, (int) (point[0] - r * 0.23f), (int) (point[1] + r * 0.20f),
+                                Math.max(3, (int) (r * 0.46f)), Math.max(2, (int) (r * 0.12f)), 2,
+                                withAlpha(0xFF11111A, 230));
+                    }
                 } else if ("Comets".equals(mode)) {
                     for (int g = 0; g < 3; g++) {
                         double ph = g * (Math.PI * 2.0 / 3.0);
@@ -764,7 +815,7 @@ public final class VantaHud {
         }
 
         // 3. HIT BUBBLES
-        if (VantaClickGuiScreen.isEnabled("Hit Bubbles")) {
+        if (VantaClickGuiScreen.isEnabled("Hit Bubbles") || VantaClickGuiScreen.isEnabled("Hit Waves")) {
             HIT_BUBBLES.removeIf(hb -> now - hb.bornMs > 780L);
             for (HitBubble hb : HIT_BUBBLES) {
                 float t = Math.min(1f, (now - hb.bornMs) / 780f);
@@ -773,11 +824,27 @@ public final class VantaHud {
                 if (!isVisible(client, camPos, hb.x, wy, hb.z)) continue;
                 double[] p = project(hb.x, wy, hb.z, camPos, fwdX, fwdY, fwdZ, rightX, rightY, rightZ, upX, upY, upZ, sw, sh, fovScale);
                 if (p == null) continue;
-                float r = (float) Math.max(4.0, Math.min(68.0, ((0.18 + ease * 0.82) * fovScale) / p[2]));
+                float bubbleSize = (float) Math.max(0.5, Math.min(2.0, VantaClickGuiScreen.getSlider("Hit Bubbles", "Size", 1.0)));
+                float waveIntensity = VantaClickGuiScreen.isEnabled("Hit Waves")
+                        ? (float) Math.max(0.25, Math.min(2.5, VantaClickGuiScreen.getSlider("Hit Waves", "Intensity", 1.0))) : 1.0f;
+                float r = (float) Math.max(4.0, Math.min(68.0, ((0.18 + ease * 0.82) * fovScale) / p[2])) * bubbleSize;
                 float alpha = 1f - t;
                 int col = hb.color != 0 ? hb.color : accent;
-                VantaRender.drawRing(ctx, (float) p[0], (float) p[1], r, withAlpha(col, Math.round(alpha * 225f)));
-                VantaRender.drawGlow(ctx, (float) p[0], (float) p[1], r * 0.9f, withAlpha(col, Math.round(alpha * 70f)));
+                if (VantaClickGuiScreen.isEnabled("Hit Bubbles")) {
+                    VantaRender.drawRing(ctx, (float) p[0], (float) p[1], r, withAlpha(col, Math.round(alpha * 225f)));
+                    VantaRender.drawGlow(ctx, (float) p[0], (float) p[1], r * 0.9f, withAlpha(col, Math.round(alpha * 70f)));
+                    String bubbleStyle = VantaClickGuiScreen.getMode("Hit Bubbles", "Style", "Portal");
+                    if ("Double".equals(bubbleStyle) || "Portal".equals(bubbleStyle)) {
+                        VantaRender.drawRing(ctx, (float) p[0], (float) p[1], r * 0.62f,
+                                withAlpha(shiftHue(col, 0.18f), Math.round(alpha * 175f)));
+                    }
+                }
+                if (VantaClickGuiScreen.isEnabled("Hit Waves")) {
+                    float waveSpeed = (float) Math.max(0.4, Math.min(2.0, VantaClickGuiScreen.getSlider("Hit Waves", "Speed", 1.0)));
+                    float wavePulse = 0.72f + 0.28f * (float) Math.sin(now * 0.005 * waveSpeed);
+                    VantaRender.drawRing(ctx, (float) p[0], (float) p[1], r * (1.05f + 0.45f * waveIntensity) * wavePulse,
+                            withAlpha(shiftHue(col, 0.12f), Math.round(alpha * 210f)));
+                }
             }
         } else {
             HIT_BUBBLES.clear();
@@ -885,6 +952,51 @@ public final class VantaHud {
             WORLD_ORBS.clear();
         }
 
+        // 5b. FIREFLIES - lightweight floating particles with bounded count.
+        if (VantaClickGuiScreen.isEnabled("Fireflies")) {
+            int fireflyCount = (int) Math.max(4, Math.min(64,
+                    Math.round(VantaClickGuiScreen.getSlider("Fireflies", "Amount", 24.0))));
+            while (FIREFLIES.size() < fireflyCount) {
+                double a = RNG.nextDouble() * Math.PI * 2.0;
+                double d = 1.8 + RNG.nextDouble() * 5.5;
+                FIREFLIES.add(new WorldOrb(
+                        client.player.getX() + Math.cos(a) * d,
+                        client.player.getY() + 0.5 + RNG.nextDouble() * 3.0,
+                        client.player.getZ() + Math.sin(a) * d,
+                        (RNG.nextDouble() - 0.5) * 0.16,
+                        (RNG.nextDouble() - 0.5) * 0.10,
+                        (RNG.nextDouble() - 0.5) * 0.16,
+                        0.11f + RNG.nextFloat() * 0.10f, RNG.nextFloat() * 6.28f,
+                        "sparkle", now, 7000 + RNG.nextInt(3000)
+                ));
+            }
+            float fireflySize = (float) Math.max(0.5, Math.min(2.0,
+                    VantaClickGuiScreen.getSlider("Fireflies", "Size", 1.0)));
+            boolean randomFireflyColor = VantaClickGuiScreen.getBool("Fireflies", "Random Color", true);
+            for (int i = FIREFLIES.size() - 1; i >= 0; i--) {
+                WorldOrb f = FIREFLIES.get(i);
+                long age = now - f.bornMs;
+                if (age > f.lifeMs || f.distSq(client.player.getX(), client.player.getY(), client.player.getZ()) > 100.0) {
+                    FIREFLIES.remove(i);
+                    continue;
+                }
+                f.x += f.vx * dt + Math.sin(now * 0.0014 + f.phase) * 0.16 * dt;
+                f.y += f.vy * dt + Math.sin(now * 0.0018 + f.phase) * 0.10 * dt;
+                f.z += f.vz * dt + Math.cos(now * 0.0012 + f.phase) * 0.16 * dt;
+                if (!isVisible(client, camPos, f.x, f.y, f.z)) continue;
+                double[] p = project(f.x, f.y, f.z, camPos, fwdX, fwdY, fwdZ, rightX, rightY, rightZ, upX, upY, upZ, sw, sh, fovScale);
+                if (p == null) continue;
+                float lifeFade = age < 500 ? age / 500f : (age > f.lifeMs - 700 ? (f.lifeMs - age) / 700f : 1f);
+                float pulse = 0.72f + 0.28f * (float) Math.sin(now * 0.004 + f.phase);
+                float r = (float) Math.max(1.2, Math.min(19.0, (f.size * fireflySize * pulse * fovScale) / p[2]));
+                int col = randomFireflyColor ? shiftHue(accent, (float) ((f.phase / (Math.PI * 2.0) + now * 0.00004) % 1.0)) : accent;
+                VantaRender.drawGlow(ctx, (float) p[0], (float) p[1], r * 1.85f, withAlpha(col, Math.round(lifeFade * 140f)));
+                VantaRender.drawShape(ctx, "sparkle", (float) p[0], (float) p[1], r, withAlpha(particleCore(), Math.round(lifeFade * 245f)));
+            }
+        } else {
+            FIREFLIES.clear();
+        }
+
         // 6. HIT & TOTEM SPARKS
         for (int i = HIT_SPARKS.size() - 1; i >= 0; i--) {
             HitSpark s = HIT_SPARKS.get(i);
@@ -987,13 +1099,74 @@ public final class VantaHud {
                         }
                         prevG = curG;
                     }
+                } else if ("Firework".equals(k.style)) {
+                    double radius = 0.18 + t * 1.42;
+                    double centerY = k.y + k.h * 0.62 + t * 0.58;
+                    double[] previous = null;
+                    for (int n = 0; n <= 28; n++) {
+                        double angle = n * Math.PI * 2.0 / 28.0 + k.bornMs * 0.0007;
+                        double bob = Math.sin(angle * 3.0 + t * 5.0) * (0.12 + t * 0.18);
+                        double px = k.x + Math.cos(angle) * radius;
+                        double py = centerY + bob;
+                        double pz = k.z + Math.sin(angle) * radius;
+                        double[] point = project(px, py, pz, camPos, fwdX, fwdY, fwdZ, rightX, rightY, rightZ, upX, upY, upZ, sw, sh, fovScale);
+                        if (point != null) {
+                            float sparkR = (float) Math.max(2.0, Math.min(13.0, (0.17 * fovScale) / point[2]));
+                            int sparkCol = shiftHue(accent, (float) (n / 28.0 * 0.35 + t * 0.08));
+                            VantaRender.drawGlow(ctx, (float) point[0], (float) point[1], sparkR * 1.65f, withAlpha(sparkCol, Math.round(a * 165f)));
+                            VantaRender.drawShape(ctx, n % 3 == 0 ? "star" : "sparkle", (float) point[0], (float) point[1], sparkR, withAlpha(0xFFFFFFFF, Math.round(a * 245f)));
+                            if (previous != null && n % 2 == 0) {
+                                VantaRender.drawGlowLine(ctx, (float) previous[0], (float) previous[1], (float) point[0], (float) point[1],
+                                        1.35f, withAlpha(sparkCol, Math.round(a * 105f)), withAlpha(0xFFFFFFFF, Math.round(a * 160f)));
+                            }
+                        }
+                        previous = point;
+                    }
+                    double groundRadius = 0.25 + t * 1.65;
+                    double[] prevGround = null, firstGround = null;
+                    for (int n = 0; n <= 32; n++) {
+                        double angle = n * Math.PI * 2.0 / 32.0;
+                        double[] point = project(k.x + Math.cos(angle) * groundRadius, k.y + 0.04,
+                                k.z + Math.sin(angle) * groundRadius, camPos, fwdX, fwdY, fwdZ, rightX, rightY, rightZ, upX, upY, upZ, sw, sh, fovScale);
+                        if (n == 0) firstGround = point;
+                        double[] current = n == 32 ? firstGround : point;
+                        if (prevGround != null && current != null) {
+                            VantaRender.drawGlowLine(ctx, (float) prevGround[0], (float) prevGround[1], (float) current[0], (float) current[1],
+                                    1.8f, withAlpha(accent, Math.round(a * 145f)), withAlpha(0xFFFFFFFF, Math.round(a * 195f)));
+                        }
+                        prevGround = current;
+                    }
+                } else if ("Explosion".equals(k.style)) {
+                    for (int layer = 0; layer < 3; layer++) {
+                        double ringRadius = 0.12 + t * (0.72 + layer * 0.37);
+                        double ringY = k.y + k.h * (0.28 + layer * 0.22) + Math.sin(t * Math.PI) * 0.18;
+                        double[] prev = null, first = null;
+                        for (int n = 0; n <= 40; n++) {
+                            double angle = n * Math.PI * 2.0 / 40.0 + layer * 0.17;
+                            double x = k.x + Math.cos(angle) * ringRadius;
+                            double z = k.z + Math.sin(angle) * ringRadius;
+                            double[] point = project(x, ringY, z, camPos, fwdX, fwdY, fwdZ, rightX, rightY, rightZ, upX, upY, upZ, sw, sh, fovScale);
+                            if (n == 0) first = point;
+                            double[] current = n == 40 ? first : point;
+                            if (prev != null && current != null) {
+                                int layerCol = shiftHue(accent, layer * 0.075f);
+                                VantaRender.drawGlowLine(ctx, (float) prev[0], (float) prev[1], (float) current[0], (float) current[1],
+                                        2.0f + layer * 0.35f, withAlpha(layerCol, Math.round(a * 150f)), withAlpha(0xFFFFFFFF, Math.round(a * 205f)));
+                            }
+                            prev = current;
+                        }
+                    }
+                    double[] center = project(k.x, k.y + k.h * 0.5, k.z, camPos, fwdX, fwdY, fwdZ, rightX, rightY, rightZ, upX, upY, upZ, sw, sh, fovScale);
+                    if (center != null) {
+                        float flash = (float) Math.max(2.0, Math.min(34.0, ((0.55 + t * 0.25) * fovScale) / center[2]));
+                        VantaRender.drawGlow(ctx, (float) center[0], (float) center[1], flash, withAlpha(accent, Math.round(a * 185f)));
+                    }
                 } else {
-                    // Rising expanding 3D Hitbox!
                     double hw = (k.w * 0.52) * (1.0 + t * 0.65);
                     double lift = t * 1.4;
                     drawBox3D(ctx, k.x, k.y + lift, k.z, hw, k.h * (1.0 + t * 0.2),
                             2.4f, withAlpha(accent, Math.round(a * 175f)), withAlpha(0xFFFFFFFF, Math.round(a * 240f)),
-                            camPos, fwdX, fwdY, fwdZ, rightX, rightY, rightZ, upX, upY, upZ, sw, sh, fovScale);
+                            camPos, fwdX, fwdY, fwdZ, upX, upY, upZ, sw, sh, fovScale);
                 }
             }
         } else {
