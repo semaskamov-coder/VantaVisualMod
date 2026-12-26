@@ -801,7 +801,8 @@ ICAgcHVibGljIGludCBpbmRleCA9IDA7CiAgICAgICAgcHVibGljIE1vZGVTZXR0aW5nKFN0cmluZyBu
 bW9kZXMpIHsgc3VwZXIobmFtZSk7IHRoaXMubW9kZXMgPSBtb2RlczsgfQogICAgICAgIHB1YmxpYyBTdHJpbmcgY3VycmVudCgp
 IHsgcmV0dXJuIG1vZGVzW2luZGV4XTsgfQogICAgICAgIHB1YmxpYyB2b2lkIG5leHQoKSB7IGluZGV4ID0gKGluZGV4ICsgMSkg
 JSBtb2Rlcy5sZW5ndGg7IH0KICAgIH0KfQ==
-'@ -replace '\s',''
+'@
+$guiBase64 = $guiBase64 -replace '\s',''
 $hudBase64 = @'
 cGFja2FnZSBvcmcudmFudGEudmlzdWFsOwoKaW1wb3J0IG5ldC5taW5lY3JhZnQuY2xpZW50Lk1pbmVjcmFmdENsaWVudDsKaW1w
 b3J0IG5ldC5taW5lY3JhZnQuY2xpZW50Lmd1aS5EcmF3Q29udGV4dDsKaW1wb3J0IG5ldC5taW5lY3JhZnQuY2xpZW50Lmd1aS5Q
@@ -2185,7 +2186,8 @@ Y3VzdG9tQ29sb3IsIGxvbmcgYm9ybk1zLCBsb25nIGxpZmVNcykgewogICAgICAgICAgICB0aGlzLngg
 OyB0aGlzLnogPSB6OyB0aGlzLnZ4ID0gdng7IHRoaXMudnkgPSB2eTsgdGhpcy52eiA9IHZ6OwogICAgICAgICAgICB0aGlzLnNp
 emUgPSBzaXplOyB0aGlzLnNoYXBlID0gc2hhcGU7IHRoaXMuY3VzdG9tQ29sb3IgPSBjdXN0b21Db2xvcjsgdGhpcy5ib3JuTXMg
 PSBib3JuTXM7IHRoaXMubGlmZU1zID0gbGlmZU1zOwogICAgICAgIH0KICAgIH0KfQo=
-'@ -replace '\s',''
+'@
+$hudBase64 = $hudBase64 -replace '\s',''
 
 $payloads = @{
     'src\main\java\org\vanta\visual\VantaClickGuiScreen.java' = $guiBase64
@@ -2264,7 +2266,8 @@ try {
         $oldBackupDir = Join-Path $backupRoot $tag
         New-Item -ItemType Directory -Path $oldBackupDir -Force | Out-Null
         $newJarPath = Join-Path $target $jar.Name
-        $deployedJars.Add([pscustomobject]@{ Target = $target; NewJar = $newJarPath; OldBackupDir = $oldBackupDir })
+        $deployment = [pscustomobject]@{ Target = $target; NewJar = $newJarPath; OldBackupDir = $oldBackupDir; NewCopied = $false }
+        $deployedJars.Add($deployment)
 
         $oldJars = @(Get-ChildItem -LiteralPath $target -Filter '*vanta*.jar' -File -ErrorAction SilentlyContinue)
         foreach ($oldJar in $oldJars) {
@@ -2272,6 +2275,7 @@ try {
             Remove-Item -LiteralPath $oldJar.FullName -Force
         }
 
+        $deployment.NewCopied = $true
         Copy-Item -LiteralPath $jar.FullName -Destination $newJarPath -Force
         Write-Ok ('Installed ' + $jar.Name + ' -> ' + $target)
     }
@@ -2294,7 +2298,7 @@ catch {
     }
 
     foreach ($item in $deployedJars) {
-        if (Test-Path -LiteralPath $item.NewJar -PathType Leaf) {
+        if ($item.NewCopied -and (Test-Path -LiteralPath $item.NewJar -PathType Leaf)) {
             Remove-Item -LiteralPath $item.NewJar -Force
         }
         if (Test-Path -LiteralPath $item.OldBackupDir -PathType Container) {
