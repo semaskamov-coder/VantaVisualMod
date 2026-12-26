@@ -1166,7 +1166,7 @@ public final class VantaHud {
                     double lift = t * 1.4;
                     drawBox3D(ctx, k.x, k.y + lift, k.z, hw, k.h * (1.0 + t * 0.2),
                             2.4f, withAlpha(accent, Math.round(a * 175f)), withAlpha(0xFFFFFFFF, Math.round(a * 240f)),
-                            camPos, fwdX, fwdY, fwdZ, upX, upY, upZ, sw, sh, fovScale);
+                            camPos, fwdX, fwdY, fwdZ, rightX, rightY, rightZ, upX, upY, upZ, sw, sh, fovScale);
                 }
             }
         } else {
