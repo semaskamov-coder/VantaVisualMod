@@ -1004,7 +1004,7 @@ public class VantaClickGuiScreen extends Screen {
                         new SliderSetting("Speed", 1.0, 0.3, 2.5),
                         new SliderSetting("Size", 1.0, 0.5, 2.0)),
                 new Module(0, "Jump Circles", "Сплошные линии при прыжке", true,
-                        new ModeSetting("Style", "Ring", "Wave", "Hex", "Shockwave"),
+                        new ModeSetting("Style", "Ring", "Double Ring", "Wave", "Hex", "Dots", "Shockwave"),
                         new ModeSetting("Animation", "Out", "InOut", "In"),
                         new SliderSetting("Speed", 1.0, 0.4, 2.0),
                         new SliderSetting("Radius", 1.35, 0.70, 2.60)),
