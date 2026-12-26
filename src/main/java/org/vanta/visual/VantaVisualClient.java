@@ -131,6 +131,11 @@ public class VantaVisualClient implements ClientModInitializer {
                 if (VantaClickGuiScreen.isEnabled("Kill Effect")) {
                     VantaHud.spawnKillEffect(lastHitX, lastHitY, lastHitZ, lastHitW, lastHitH);
                 }
+                if (VantaClickGuiScreen.isEnabled("Kill Sound")) {
+                    String killSound = VantaClickGuiScreen.getMode("Kill Sound", "Sound", "Crystal");
+                    float killVolume = (float) VantaClickGuiScreen.getSlider("Kill Sound", "Volume", 0.50);
+                    VantaSounds.playHitSound(killSound, killVolume, false);
+                }
                 lastHitEntity = null;
                 lastHitTargetId = -1;
                 lastHitHurtTime = 0;
@@ -169,13 +174,17 @@ public class VantaVisualClient implements ClientModInitializer {
                         float dmg = isCrit ? 6.0f : 3.5f;
                         VantaHud.spawnDamageNumber(hx, target.getY() + target.getHeight() + 0.15, hz, -dmg, isCrit);
                     }
-                    if (VantaClickGuiScreen.isEnabled("Particles")) {
-                        String where = VantaClickGuiScreen.getMode("Particles", "Where", "Both");
-                        if ("Both".equals(where) || "Hit".equals(where)) {
-                            int count = (int) Math.max(10, Math.min(40,
-                                    Math.round(VantaClickGuiScreen.getSlider("Particles", "Amount", 32.0) * 0.75)));
-                            VantaHud.spawnHitBurst(hx, hy, hz, count, isCrit ? 0xFFFFD866 : 0);
-                        }
+                    String particleWhere = VantaClickGuiScreen.getMode("Particles", "Where", "Both");
+                    boolean legacyHitParticles = VantaClickGuiScreen.isEnabled("Particles")
+                            && ("Both".equals(particleWhere) || "Hit".equals(particleWhere));
+                    if (VantaClickGuiScreen.isEnabled("Hit Particles") || legacyHitParticles) {
+                        int count = VantaClickGuiScreen.isEnabled("Hit Particles")
+                                ? (int) Math.max(6, Math.min(64, Math.round(VantaClickGuiScreen.getSlider("Hit Particles", "Amount", 26.0))))
+                                : (int) Math.max(10, Math.min(40, Math.round(VantaClickGuiScreen.getSlider("Particles", "Amount", 32.0) * 0.75)));
+                        VantaHud.spawnHitBurst(hx, hy, hz, count, isCrit ? 0xFFFFD866 : VantaClickGuiScreen.getAccentColor());
+                    }
+                    if (VantaClickGuiScreen.isEnabled("Hit Bubbles") || VantaClickGuiScreen.isEnabled("Hit Waves")) {
+                        VantaHud.spawnHitBubble(hx, hy, hz, VantaClickGuiScreen.getAccentColor());
                     }
                     if (VantaClickGuiScreen.isEnabled("Hit Sound")) {
                         boolean critOnly = VantaClickGuiScreen.getBool("Hit Sound", "Crit Only", false);
